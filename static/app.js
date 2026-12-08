@@ -10,7 +10,11 @@ async function api(path, options = {}) {
   });
   if (response.status === 204) return null;
   const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error || 'Request failed');
+  if (!response.ok) {
+    const error = new Error(payload.error || 'Request failed');
+    error.status = response.status;
+    throw error;
+  }
   return payload;
 }
 
@@ -37,8 +41,20 @@ function renderTodo(todo) {
   checkbox.addEventListener('change', async () => {
     try {
       await api(`/api/todos/${todo.id}`, {method: 'PATCH', body: JSON.stringify({completed: checkbox.checked})});
-      await loadTodos();
-    } catch (error) { showError(error); }
+    } catch (error) {
+      checkbox.checked = todo.completed;
+      if (error.status === 404) {
+        try {
+          await loadTodos();
+        } catch {
+          showError(new Error(`${error.message}; could not refresh the list`));
+          return;
+        }
+      }
+      showError(error);
+      return;
+    }
+    try { await loadTodos(); } catch (error) { showError(error); }
   });
 
   edit.addEventListener('click', async () => {
