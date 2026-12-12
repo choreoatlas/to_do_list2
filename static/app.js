@@ -22,6 +22,29 @@ function showError(error) {
   errorBox.textContent = error ? String(error.message || error) : '';
 }
 
+async function mutateTodo(id, options, rollback) {
+  try {
+    await api(`/api/todos/${id}`, options);
+  } catch (error) {
+    rollback?.();
+    if (error.status === 404) {
+      try {
+        await loadTodos();
+      } catch {
+        showError(new Error(`${error.message}; could not refresh the list`));
+        return;
+      }
+    }
+    showError(error);
+    return;
+  }
+  try {
+    await loadTodos();
+  } catch (error) {
+    showError(new Error(`Could not refresh the list: ${error.message}`));
+  }
+}
+
 function renderTodo(todo) {
   const item = document.createElement('li');
   const checkbox = document.createElement('input');
@@ -39,38 +62,19 @@ function renderTodo(todo) {
   remove.textContent = 'Delete';
 
   checkbox.addEventListener('change', async () => {
-    try {
-      await api(`/api/todos/${todo.id}`, {method: 'PATCH', body: JSON.stringify({completed: checkbox.checked})});
-    } catch (error) {
+    await mutateTodo(todo.id, {method: 'PATCH', body: JSON.stringify({completed: checkbox.checked})}, () => {
       checkbox.checked = todo.completed;
-      if (error.status === 404) {
-        try {
-          await loadTodos();
-        } catch {
-          showError(new Error(`${error.message}; could not refresh the list`));
-          return;
-        }
-      }
-      showError(error);
-      return;
-    }
-    try { await loadTodos(); } catch (error) { showError(error); }
+    });
   });
 
   edit.addEventListener('click', async () => {
     const nextTitle = window.prompt('Edit todo', todo.title);
     if (nextTitle === null) return;
-    try {
-      await api(`/api/todos/${todo.id}`, {method: 'PATCH', body: JSON.stringify({title: nextTitle})});
-      await loadTodos();
-    } catch (error) { showError(error); }
+    await mutateTodo(todo.id, {method: 'PATCH', body: JSON.stringify({title: nextTitle})});
   });
 
   remove.addEventListener('click', async () => {
-    try {
-      await api(`/api/todos/${todo.id}`, {method: 'DELETE'});
-      await loadTodos();
-    } catch (error) { showError(error); }
+    await mutateTodo(todo.id, {method: 'DELETE'});
   });
 
   item.append(checkbox, title, edit, remove);
