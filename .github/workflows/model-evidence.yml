@@ -1,7 +1,9 @@
 name: Todo2 model evidence
 
 'on':
-  workflow_dispatch:
+  push:
+    branches:
+      - evidence/todo2-model-3776eb88
 
 permissions:
   contents: read
@@ -9,7 +11,7 @@ permissions:
 jobs:
   model-evidence:
     name: Todo2 model fields only
-    if: github.repository == 'choreoatlas/to_do_list2' && github.ref == 'refs/heads/main'
+    if: github.repository == 'choreoatlas/to_do_list2' && github.event_name == 'push' && github.ref == 'refs/heads/evidence/todo2-model-3776eb88'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
